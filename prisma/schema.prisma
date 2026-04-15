@@ -1,0 +1,140 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// 🔐 MODÈLE USER
+// ============================================
+model User {
+  id        Int      @id @default(autoincrement())
+  nom       String
+  prenom    String
+  email     String   @unique
+  password  String
+  role      Role     @default(PATIENT)
+  telephone String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  profil_medecin  Medecin?
+  rendezvous_pris RendezVous[]   @relation("PatientRDV")
+  paiements       Paiement[]
+  notifications   Notification[]
+}
+
+enum Role {
+  PATIENT
+  MEDECIN
+  ADMIN
+}
+
+// ============================================
+// 👨‍⚕️ MODÈLE MEDECIN
+// ============================================
+model Medecin {
+  id         Int     @id @default(autoincrement())
+  specialite String
+  tarif      Float
+  bio        String? @db.Text
+  photo_url  String?
+
+  userId Int  @unique
+  user   User @relation(fields: [userId], references: [id])
+
+  disponibilites Disponibilite[]
+  rendezvous     RendezVous[]    @relation("MedecinRDV")
+}
+
+// ============================================
+// 📅 MODÈLE DISPONIBILITE
+// ============================================
+model Disponibilite {
+  id          Int      @id @default(autoincrement())
+  date        DateTime
+  heure_debut DateTime
+  heure_fin   DateTime
+  est_reserve Boolean  @default(false)
+
+  medecinId Int
+  medecin   Medecin @relation(fields: [medecinId], references: [id])
+
+  rendezvous RendezVous?
+}
+
+// ============================================
+// 📋 MODÈLE RENDEZVOUS
+// ============================================
+model RendezVous {
+  id         Int       @id @default(autoincrement())
+  motif      String?
+  statut     StatutRDV @default(EN_ATTENTE)
+  est_urgent Boolean   @default(false)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  patientId Int
+  patient   User @relation("PatientRDV", fields: [patientId], references: [id])
+
+  medecinId Int
+  medecin   Medecin @relation("MedecinRDV", fields: [medecinId], references: [id])
+
+  disponibiliteId Int           @unique
+  disponibilite   Disponibilite @relation(fields: [disponibiliteId], references: [id])
+
+  paiement      Paiement?
+  notifications Notification[]
+}
+
+enum StatutRDV {
+  EN_ATTENTE
+  CONFIRME
+  REFUSE
+  ANNULE
+  TERMINE
+}
+
+// ============================================
+// 💳 MODÈLE PAIEMENT
+// ============================================
+model Paiement {
+  id            Int            @id @default(autoincrement())
+  montant       Float
+  statut        StatutPaiement @default(EN_ATTENTE)
+  methode       String?
+  date_paiement DateTime?
+  createdAt     DateTime       @default(now())
+
+  userId Int
+  user   User @relation(fields: [userId], references: [id])
+
+  rendezvousId Int        @unique
+  rendezvous   RendezVous @relation(fields: [rendezvousId], references: [id])
+}
+
+enum StatutPaiement {
+  EN_ATTENTE
+  PAYE
+  REMBOURSE
+  ECHOUE
+}
+
+// ============================================
+// 🔔 MODÈLE NOTIFICATION
+// ============================================
+model Notification {
+  id        Int      @id @default(autoincrement())
+  message   String
+  est_lue   Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  userId Int
+  user   User @relation(fields: [userId], references: [id])
+
+  rendezvousId Int?
+  rendezvous   RendezVous? @relation(fields: [rendezvousId], references: [id])
+}
